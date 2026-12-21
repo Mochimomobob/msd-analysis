@@ -1,0 +1,16 @@
+---
+title: Meet the team
+author: ""
+---
+
+This project was developed by **SKS** For [STA 199: Introduction to Data Science](https://sta199-su26-2.github.io/) at Duke University.
+
+The team is comprised of the following team members.
+
+-   Shantay Williamson: 
+Shantay is a rising junior at Duke University majoring in Medical Sociology on a pre med tract. 
+-   Kate Lin: 
+Kate is a rising junior at Stockdale High School exploring her many passions, from biomedical engineering to music, aspiring to study at Duke for undergad.
+-   Sahar Rahimi 
+Sahar is a sophomore at Duke University majoring in Public Policy and Global Health minor. 
+

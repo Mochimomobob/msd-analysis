@@ -1,0 +1,387 @@
+---
+title: Backpack Use and Spinal Deformity Risk Among Students Aged 6-18
+subtitle: Report
+execute:
+  echo: false
+--- 
+**Abstract:** Backpack use is common among school-aged children and may contribute to musculoskeletal disorders (MSD) risk [[1]](https://health.stonybrookmedicine.edu/heavy-backpacks-and-kids-orthopedic-risks-and-how-to-prevent-them/). This study examined the relationship between backpack characteristics and MSD risk among 21,652 students aged 6-18 using an ordinal proportional odds logistic regression model. Heavier backpack weight (OR = 2.06, 95% Cl: 1.97-2.15, p <.001), longer daily load duration (OR = 1.05, 95% Cl: 1:04-1.05, p <.001), and higher pain scores (OR = 1.94, 95% Cl: 1.90 - 1.99, p < .001) were all associated with increased odds of higher MSD risk. Backpack positions was the strongest predictor, with students carrying their backpacks between the shoulder blades and lower back having 99% lower odds of higher MSD risk than students wearing backpacks significantly low on the back (OR = 0.01, 95% Cl: 0.012 - 0.016, p < .001). Younger age was also associated with lower odds of MSD risk (OR = 0.69, 95% Cl: 0.67 - 0.72, p < .001). These findings suggest that proper backpack positioning, limiting backpack weight, and reducing carrying duration may help decrease the risk of musculoskeletal disorders in school-aged children. 
+
+## Introduction
+```{r}
+#| label: load-pkgs
+#| message: false
+library(tidyverse)
+library(readxl)
+library(rsample)
+library(MASS)
+library(brant)
+library(knitr)
+```
+
+```{r}
+#| label: load-obj
+
+msd_train <- readRDS("msd_train.rds")
+msd_test <- readRDS("msd_test.rds")
+full_fit <- readRDS("models/full_fit.rds")
+final_fit <- readRDS("models/final_fit.rds")
+pract_fit <- readRDS("models/pract_fit.rds")
+brant <- readRDS("brant.rds")
+or_table <- readRDS("or_table.rds")
+```
+
+
+Roughly 90% of students in the US wear a backpack to school, placing a heavy load on their spine [[1]](https://health.stonybrookmedicine.edu/heavy-backpacks-and-kids-orthopedic-risks-and-how-to-prevent-them/). Over time, this may put them at risk of spinal deformity and associated back pain. Therefore, it is crucial to assess the role of backpack weight, duration, and position in contributing to spinal deformity risk [[2]](https://www.who.int/news-room/fact-sheets/detail/musculoskeletal-conditions). Musculoskeletal disorders encompass over 150 unique conditions that affect muscles, bones, joints, and connective tissues. This includes spinal deformities, which are characterized by misaligned vertebrae that cause abnormal spinal curvature as a result [[3]](https://www.dukehealth.org/treatments/spine/scoliosis). They can cause discomfort or pain, breathing trouble, and loss of motion. Approximately 4% of the global adolescent population has some degree of idiopathic spinal deformity [[4]](https://www.mdpi.com/journal/jcm/special_issues/W7F92Z92HF). We hypothesize that increased backpack weight/duration correlates directly with a higher risk of musculoskeletal disorder in students ages 6-18.
+
+**Research Question:** To what extent do backpack characteristics influence the likelihood of experiencing a higher risk of musculoskeletal deformities in students, and which factors contribute most?
+
+## Data
+
+  Our data come from a dataset on backpack use and musculoskeletal disorder (MSD) risk in students, sourced from [Kaggle](https://www.kaggle.com/datasets/mrhmnshu/musculoskeletal-disorders-risk-in-students) and originally collected by the American Academy of Pediatrics (AAP) and the American Academy of Orthopaedic Surgeons (AAOS). The exact data collection methodology and time period are not documented by the data providers, which we discuss further as a limitation in the Discussion section.
+
+  Each row represents one student between the ages of 6 and 18, along with their physical attributes, backpack use, and spinal posture measurements. The raw data contain 21,652 observations, each representing a unique student. Variables of interest include:
+  
+  - **Backpack weight**, in kilograms
+  - **Daily load duration**, the number of minutes per day a student wears their backpack
+  - **Backpack position**, the location on the back where the backpack sits
+  - **Age**, in years
+  - **Pain score**, a self-reported measure of back pain
+  - **Risk level of musculoskeletal disorder (MSD)**, our outcome of interest, an ordinal variable with levels Low, Medium, and High.
+  
+  The dataset also includes measurements of postural deviation while wearing the backpack (e.g., how much the neck, upper back, lower back, and head position shift from a neutral, at-rest baseline), which we explored as potential predictors of MSD risk.
+
+  We standardized all variable names to lowercase for consistency. The MSD risk level outcome was revealed into an explicitly ordered factor (Low<Medium<High) to reflect its ordinal nature for modeling. Similarly, backpack_position was recorded from three verbose text categories into shorter, more interpretable labels, Significantly low, Slightly lower on back, and Between shoulder blades and lower back, and releveled into their natural low-to-high order.
+
+  We removed the neutral (baseline, at rest) posture variables, neutral cervical curve, thoracic curve, lumbar curve, pelvic tilt, CVA, shoulder alignment, and head tilt, because these only measure how a student's spine looks normally, at rest. Since our project is about how backpacks affect the spine, we kept the deviation variables instead, which show how much a student's posture changes while wearing the backpack.
+  
+  We then split the cleaned data into training and testing sets (set.seed(6626) for reproducibility), using the training set for exploratory analysis and model fitting and reserving the testing set for later evaluation..
+
+```{r}
+#| label: load-data
+#| eval: false
+
+msd_raw <- read_excel("data/msd_risk_dataset(1).xlsx") |> 
+  mutate(id = row_number(), .before = 1)
+```
+
+```{r}
+#| label: tidy-data
+#| eval: false
+names(msd_raw) <- tolower(names(msd_raw))
+
+msd_tidy <- msd_raw |> 
+  mutate(msd_risk_level = fct_relevel(msd_risk_level, "Low", "Medium", "High"),
+         backpack_position = case_when(
+           backpack_position == "on the buttocks or significantly low" ~ "Significantly low",
+           backpack_position == "slightly lower on the back" ~ "Slightly lower on back",
+           backpack_position == "between the shoulder blades and lower back" ~ "Between shoulder blades and lower back"
+         ),
+         backpack_position = fct_relevel(backpack_position, "Significantly low", "Slightly lower on back", "Between shoulder blades and lower back")) |> 
+  dplyr::select(-c(neutral_cervical_curve, neutral_thoracic_curve, neutral_lumbar_curve, neutral_pelvic_tilt, neutral_cva, neutral_shoulder_alignment, neutral_head_tilt))
+```
+
+```{r}
+#| label: split-data
+#| eval: false
+set.seed(6626)
+
+msd_split <- initial_split(msd_tidy)
+
+msd_train <- training(msd_split)
+msd_test <- testing(msd_split)
+
+saveRDS(msd_train, file = "msd_train.rds")
+saveRDS(msd_test, file = "msd_test.rds")
+```
+
+```{r}
+#| label: eda-1
+#| include: false
+
+# worth checking
+msd_train |> 
+  ggplot(aes(x = backpack_weight, color = msd_risk_level)) +
+  geom_boxplot() +
+  labs(x = "Backpack Weight (kg)",
+       title = "Risk of Muscoloskeletal Disorder in Students",
+       color = "MSD Risk Level") +
+  theme_minimal() +
+  theme(plot.title = element_text(hjust = 0.5))
+```
+
+```{r}
+#| label: fig-eda-2
+#| include: true
+# Yes! MAYBE
+msd_train |> 
+  ggplot(aes(x = daily_load_duration, color = msd_risk_level)) +
+  geom_boxplot() +
+  labs(x = "Daily Load Duration (min)",
+       title = "Risk of Musculoskeletal Disorder in Students",
+       color = "MSD Risk Level") +
+  scale_color_manual(
+  values = c(
+    "Low" = "royalblue2",
+    "Medium" = "mediumseagreen",
+    "High" = "hotpink"
+  )) +
+  theme_minimal() +
+  theme(plot.title = element_text(hjust = 0.5),
+        legend.position = "bottom",
+        plot.margin = margin(t = 20, r = 20, b = 20, l = 20, unit = "pt"))
+```
+
+  The boxplots in @fig-eda-2 show how long students carry their backpacks each day, broken down by MSD risk level. Students in the Low-risk group tend to carry their backpacks for shorter periods, with a median of around 30 minutes and the middle 50% of durations falling between approximately 15 and 45 minutes. Students in the Medium- and High-risk groups show similar but longer typical durations, with medians closer to 45 minutes and values extending to about 90 minutes. This pattern suggests that spending more time carrying a backpack each day may be associated with higher MSD risk. However, the difference is most noticeable between the Low-risk group and the two higher-risk groups rather than as a step-by-step increase across all three levels.
+
+```{r}
+#| label: fig-eda-3
+
+# Yes relationship!
+msd_train |>
+  ggplot(aes(y = backpack_position, fill = fct_rev(msd_risk_level))) +
+  geom_bar(position = "fill") +
+  labs(x = "Proportion",
+       y = "Backpack Position",
+       title = "MSD Risk Level by Backpack Position",
+       fill = "MSD Risk Level") +
+  scale_fill_manual(
+  values = c(
+    "Low" = "royalblue2",
+    "Medium" = "mediumseagreen",
+    "High" = "hotpink"
+  )) +
+  theme_minimal() +
+  theme(plot.title = element_text(hjust = 0.5),
+        plot.margin = margin(t = 20, r = 20, b = 20, l = 20, unit = "pt"))
+```
+
+  @fig-eda-3 shows the proportion of students in each MSD risk category according to backpack position. Students who carry their backpack between the shoulder blades and lower back have the highest proportion of Low-risk cases, at approximately 50%, while fewer are classified as High risk. When the backpack is positioned slightly lower on the back, the proportions of Low, Medium, and High risk are relatively similar. In contrast, students who carry their backpacks significantly low have the largest proportion of High-risk cases, at around 50%, and the smallest proportion of Low-risk cases. This pattern suggests that carrying a backpack lower on the back may be associated with increased MSD risk, while positioning it higher and closer to the shoulder blades may be linked to lower risk. Of the variables examined so far, backpack position shows one of the clearest visual relationships with MSD risk. 
+
+
+```{r}
+#| label: eda-4
+#| include: false
+ggplot(msd_train, aes(x = msd_risk_level, fill =  msd_risk_level)) +
+  geom_bar() +
+  labs(
+    title = "Distribution of Musculoskeletal Disorder Risk Levels",
+    x = "MSD Risk Levels",
+    y = "Number of Students"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+```{r}
+#| label: eda-5
+#| include: false
+# no apparent relationship
+msd_train |> 
+  ggplot(aes(x = backpack_height, fill = msd_risk_level)) +
+  geom_histogram() +
+  labs(x = "Backpack Height (cm)",
+       title = "Risk of Muscoloskeletal Disorder in Students",
+       fill = "MSD Risk Level") +
+  theme_minimal() +
+  theme(plot.title = element_text(hjust = 0.5))
+```
+
+```{r}
+#| label: fig-eda-6
+
+# interesting!
+msd_train |> 
+  ggplot(aes(x = age, fill = fct_rev(msd_risk_level))) +
+  geom_histogram(binwidth = 1, position = "fill") +
+  labs(x = "Age (years)",
+       y = "Proportion",
+       title = "Risk of Musculoskeletal Disorder in Students",
+       fill = "MSD Risk Level") +
+  scale_fill_manual(
+  values = c(
+    "Low" = "royalblue2",
+    "Medium" = "mediumseagreen",
+    "High" = "hotpink"
+  )) +
+  theme_minimal() +
+  theme(plot.title = element_text(hjust = 0.5),
+        plot.margin = margin(t = 20, r = 20, b = 20, l = 20, unit = "pt"))
+```
+
+  @fig-eda-6 shows that risk level changes a lot with age. Younger students, particularly those around 6-9 years old, are mostly in the High risk group, making up over half of students in that age range. As age increases, the share of High risk shrinks steadily, and by age 18, Low risk has become the largest group. This suggests that younger students may be more vulnerable to MSD risk from backpack use than older students, possibly because a backpack of the same weight places a proportionally larger burden on a smaller, still-developing body. 
+
+```{r}
+#| label: eda-7
+#| include: false
+# deviations similar across but interesting predictor
+msd_train |> 
+  ggplot(aes(x = cva_deviation, fill = msd_risk_level)) +
+  geom_histogram(binwidth = 1, position = "fill") +
+  labs(x = "CVA Deviation",
+       title = "Risk of Muscoloskeletal Disorder in Students",
+       fill = "MSD Risk Level") +
+  theme_minimal() +
+  theme(plot.title = element_text(hjust = 0.5))
+```
+
+## Analysis
+
+```{r}
+#| label: full-model
+#| eval: false
+
+full_fit <- polr(msd_risk_level ~ .,
+                 data = msd_train, 
+                 Hess = TRUE)
+saveRDS(full_fit, file = "full_fit.rds")
+```
+
+```{r}
+#| label: final-model
+#| eval: false
+
+final_fit <- stepAIC(full_fit, direction = "backward", trace = FALSE)
+saveRDS(final_fit, file = "final_fit.rds")
+```
+ 
+```{r}
+#| label: practical-model
+#| eval: false
+
+pract_fit <- polr(msd_risk_level ~ age + gender + height + weight + pain_score + backpack_weight + backpack_height + daily_load_duration + backpack_position,
+                 data = msd_train, 
+                 Hess = TRUE)
+saveRDS(pract_fit, file = "pract_fit.rds")
+```
+ 
+```{r}
+#| label: tests
+#| eval: false
+
+brant <- brant(final_fit)
+saveRDS(brant, file = "brant.rds")
+
+```
+
+```{r}
+#| label: model-interp
+#| warning: false
+#| eval: false
+
+#summary(full_fit)
+#summary(final_fit)
+
+# table for interpretation
+ctable <- coef(summary(final_fit))
+p_values <- pnorm(abs(ctable[, "t value"]), lower.tail = FALSE) * 2
+or_ci <- exp(cbind(OR = coef(final_fit), confint.default(final_fit)))
+num_predictors <- nrow(or_ci)
+
+or_table <- cbind(
+  or_ci,
+  ctable[1:num_predictors, ],
+  "p value" = p_values[1:num_predictors]
+) |> 
+  kable(digits = 3, caption = "Ordinal Logistic Regression Model Predicting MSD Risk")
+
+saveRDS(or_table, file = "or_table.rds")
+```
+
+```{r}
+#| label: compare-models
+#| eval: false
+
+anova(pract_fit, final_fit) |> 
+  mutate(Model = if_else(Model == "age + gender + height + weight + pain_score + backpack_weight + backpack_height + daily_load_duration + backpack_position", "Simple", "Complex")) |>
+  kable(caption = "ANOVA between the Complex and Simple Models")
+```
+
+```{r}
+#| label: intercept-probs
+#| eval: false
+exp(-17.92)/(1 + exp(-17.92))
+
+exp(-13.94)/(1 + exp(-13.94))
+```
+
+  To evaluate the extent to which backpack characteristics influence the likelihood of a student experiencing musculoskeletal deformities, we modeled our ordinal response variable (msd_risk_level: Low, Medium, High) using a proportional odds logistic regression (`polr`).
+
+  After running a backwards `stepAIC` from the full model with 18 parameters, only one variable (ID) was discarded. Essentially, all the parameters with the exception of the identifier contributed meaningfully to the variance in the outcome variable. Since this proposed model included highly specific clinical spine metrics (e.g., cervical and thoracic deviations), a simplified, more practical model was fit with only the more accessible predictor variables. To formally compare them, an Analysis of Variance was conducted. The test yielded a p-value of approximately 0 (p < 0.05), leading us to reject the null hypothesis that the simpler model was equally effective. Furthermore, the more complex model had a significantly lower Akaike Information Criterion (AIC) than the simpler model (14876.43 and 15879.55, respectively). Hence, the former model was adopted to prevent a significant loss in predictive power. The model can be represented as follows:
+
+$$
+\begin{multline}
+logit(\hat{P}(Y \leq 1)) = -17.92 - (-0.37) \times \text{age} - (-1.31) \times \text{Male} - (-0.09) \times \text{height} \\ 
+- (-0.20) \times \text{weight} - 0.66 \times \text{pain score} - 0.72 \times \text{backpack weight} - 0.07 \times \text{backpack height} \\
+- 0.04 \times \text{daily load duration} - (-2.25) \times \text{Slightly lower on Back} - (-4.25) \times \text{Higher on Back} 
+\end{multline}
+$$
+
+$$
+\begin{multline}
+logit(\hat{P}(Y \leq 2)) = -13.94 - (-0.37) \times \text{age} - (-1.31) \times \text{Male} - (-0.09) \times \text{height} \\
+- (-0.20) \times \text{weight} - 0.66 \times \text{pain score} - 0.72 \times \text{backpack weight} - 0.07 \times \text{backpack height} \\
+- 0.04 \times \text{daily load duration} - (-2.25) \times \text{Slightly lower on Back} - (-4.25) \times \text{Higher on Back} 
+\end{multline}
+$$
+
+  In order to carry out a full analysis on our model, a brant test was carried out to assess the proportional odds assumption of an ordinal logistic regression. The test indicated statistically significant results, suggesting that the null hypothesis that the coefficients for each predictor are the same across all levels of the ordinal outcome is rejected. Specifically, the test revealed variables `gender` and `pain_score` to be the cause of a violation, with p-values less than 0.05. Because the brant test is prone to being more sensitive towards a violation, we plotted the suspected variables to graphically inspect their probabilities across the risk thresholds. As seen in @fig-poa-graph, each line segment remains roughly parallel and never intersect, allowing us to conclude the proportional odds assumption holds for this model.
+
+```{r}
+#| label: fig-poa-graph
+prob_data_poa <- msd_train |> 
+  group_by(pain_score, gender) |> 
+  summarise(
+    prob_med_high = mean(msd_risk_level %in% c("Medium", "High"), na.rm = TRUE),
+    prob_high = mean(msd_risk_level == "High", na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  pivot_longer(
+    cols = starts_with("prob"), 
+    names_to = "Cutpoint", 
+    values_to = "Probability"
+  )
+
+ggplot(prob_data_poa, aes(x = pain_score, y = Probability, color = fct_rev(Cutpoint))) + 
+  geom_line(linewidth = 1) +
+  facet_wrap(~gender) +
+  theme_minimal() +
+  labs(
+    title = "Checking the Proportional Odds Assumption",
+    x = "Pain Score",
+    y = "Probability",
+    color = "Cutpoint"
+  ) +
+  scale_color_manual(
+    values = c("prob_med_high" = "mediumseagreen", "prob_high" = "hotpink"),
+    labels = c("≥ Medium Risk", "High Risk Only")
+  ) +
+  theme(plot.title = element_text(hjust = 0.5))
+```
+
+  In our proposed ordinal logistic regression model, sixteen variables were found to be significant (P < 0.05), and only shoulder deviation was not, as displayed in @fig-or-table. Although they lack meaning due to the unrealistic case of all predictors equal to zero, the intercepts can be interpreted in terms of their probability cutpoints at each level of musculoskeletal disorder risk. When all predictors are zero, the probability of being in the threshold of low MSD risk is $1.65 \times 10^{-8}$, and the probability of being in the low or medium MSD risk threshold is $8.83 \times 10^{-7}$, on average. Since the all the probabilities must add up to 1, we can infer the probability of being at high MSD risk is approximately 1 when all predictors have the value of zero.
+  
+  Addressing our primary predictors of interest, we found that for every one kg increase in backpack weight, the model predicted on average the odds of being at a higher risk of a musculoskeletal disorder increases by 106% (OR = 2.06 [95% CI, 1.97– 2.15]; P < .001) , holding all other variables constant. Similarly, a higher backpack height (OR = 1.08 [95% CI, 1.08– 1.09]; P < .001) and daily load duration (OR = 1.05 [95% CI, 1.04– 1.05]; P < .001) both correlate with an increase in the odds of higher risk. Students with a higher reported pain score both correlate with an increase in odds of having a higher musculoskeletal deformity risk on average, by nearly double (OR = 1.94 [95% CI, 1.90– 1.99]; P < .001).
+
+  Certain backpack positions demonstrated a strong negative association with higher risk. For students who wear their backpack slightly low on the back, the odds of being at a higher risk of musculoskeletal disorders is expected to decrease by 89% (OR = 0.11 [95% CI, 0.09– 0.12]; P < .001) compared to the baseline of students who wear their backpack substantially low towards the buttocks on average, holding all other variables constant. The model predicted that for students who wear their backpack between the shoulder blades and lower back, on average, the odds of being at a higher risk of musculoskeletal disorders decreases by 99% (OR = 0.01 [95% CI, 0.012– 0.016]; P < .001) compared to that of students who wear their backpack substantially low towards the buttocks, holding all other variables constant. 
+
+  Other recorded input from the students, including age (OR = 0.69 [95% CI, 0.67– 0.72]; P < .001), height (OR = 0.91 [95% CI, 0.91– 0.92]; P < .001), and weight (OR = 0.82 [95% CI, 0.81– 0.83]; P < .001) also predicted on average a decrease in odds of a higher risk of musculoskeletal disorder given an increase in that metric and holding all other variables constant. Furthermore, holding all other variables constant, the odds of a male having a higher risk of a musculoskeletal disorder were predicted to be 73% lower than that of females (OR = 0.27 [95% CI, 0.25– 0.29]; P < .001), on average. The increase in deviation of various spinal measurements all resulted in expecting an increase of the odds of being at higher risk for musculoskeletal deformities on average, holding all others constant.
+
+  When comparing the contribution of each predictor against the others, we found the binary variable signaling whether or not the backpack is positioned between the shoulder blades and lower back (|t| = 57.16) was found to be the most valuable predictor for the level of risk of a musculoskeletal disorder. Specifically, the dummy variable had a t-value 29 times more than the least significant variable of shoulder deviation (|t| = 1.95) in predicting musculoskeletal deformity risk. Close after the higher backpack position, the pain score had a t-value equal to 55.17, suggesting it is also an important predictor variable to our proposed model.
+
+```{r}
+#| label: fig-or-table
+or_table
+```
+
+## Discussion
+
+  This study examined how backpack characteristics influence the risk of musculoskeletal disorders (MSDs) among student ages 6-18. The results show that several backpack-related factors are associated with MSD risk, including backpack weight, daily load duration, backpack position, and pain score. Students who carried heavier backpacks, wore them for longer periods, and reported higher levels of MSD risk. Among predictors examined, backpacks' position emerged as the stronger contributor to MSD risk.
+  
+  Our results partially support our original hypothesis that increased backpack weight and position were expected to significantly contribute to higher odds of MSD risk. While backpack weight was still significant, the most meaningful predictors so were backpack position and pain score. Moreover, longer daily load duration and lower backpacks position were also associated with increased MSD risk. The results also support our expectation that backpack position would be one of the most influential predictors. Students who carried their backpacks between the shoulders, blades and lower back had dramatically lower odds of higher MSD risk than students who wore their backpacks significantly lower on the back. Additionally, younger students were more likely to experience higher MSD risk, suggesting that backpacks may place a greater burden on smaller, developing bodies. 
+  
+  The proportional odds logistic regression model was an appropriate method because the response variable, MSD risk level, consisted of three ordered categories (Low, Medium, and High). Although the Brant test suggested potential violations of the proportional odds assumptions for gender and pain score, graphical inspection indicated that the assumption was responsibly satisfied. Furthermore, the full model outperformed the simplified model based on AIC and ANOVA results, suggesting that the inclusion of spinal deviation measurements substantially improved predictive performance.
+  
+  This study has several limitations. The dataset was obtained from Kaggle and originally attributed to the American Academy of Pediatrics (AAP) and the American Academy of Orthopedic Surgeons (AAOS), but the original data collection and time periods were not documented. As a result, the quality and representativeness of the data cannot be fully verified. Additionally, because the data are observational, the findings identify associations rather than proving that backpack characteristics directly cause musculoskeletal disorders. 
+  
+  Future research should use well documented, longitudinal data to better understand how backpack use affects spinal health over time. Additional factors such as body weight, physical activity, and backpack design could also be examined. Overall, these findings suggest that proper backpack positioning and monitoring backpack loads may help reduce the risk of musculoskeletal problems in school-aged children, particularly among younger students. 
+

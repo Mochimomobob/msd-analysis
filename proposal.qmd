@@ -1,0 +1,80 @@
+---
+title: Backpack Use and Spinal Deformity Risk Among Students Aged 6-18 OR Factors influencing Medical Insurance Charges
+subtitle: Proposal
+---
+
+```{r}
+#| label: load-pkgs
+#| message: false
+library(tidyverse)
+library(readxl)
+```
+
+# Data 1
+
+## Introduction and data
+
+-   The dataset was found on Kaggle.
+
+-   The data was originally collected by the American Academy of Pediatrics (AAP) and American Academy of Orthopaedic Surgeons (AAOS). The methodology for data collection is not transparent. The dataset was last updated a year ago, though it is unclear what year the data is all from.
+
+-   Each observation represents a unique student and their associated information, including physical attributes, backpack characteristics and uses, and spine metrics. There are 21700 rows and 25 columns, including the added identifier variable.
+
+-   Some ethical concerns include being transparent about uses, and few demographics are included, making the dataset potentially subject to biases. Methodology for data collection is unclear.
+
+## Research question
+
+-   Does a heavier backpack contribute to spinal deformity risk in students ages 6-18?
+-   Does wearing a backpack for a long period of time contribute to spinal deformity risk in students ages 6-18?
+-   What effect does backpack position have on the risk of spinal deformity in students ages 6-18? What is the optimal backpack position?
+-   How does weight of backpacks affect MSD risk in younger students compared to older students?
+
+-   Roughly 90% of students in the US wear a backpack to school, placing a heavy load on their spine. Over time, this may put them at risk of spinal deformity and associated back pain. Therefore, it is crucial to assess the role of backpack weight, duration, and position in contributing to spinal deformity risk. Musculoskeletal disorders encompass over 150 unique conditions that affect muscles, bones, joints, and connective tissues. This includes spinal deformities, which are characterized by misaligned vertebrae that cause abnormal spinal curvature as a result. They can cause discomfort or pain, breathing trouble, and loss of motion. Approximately 4% of the global adolescent population has some degree of idiopathic spinal deformity. We hypothesize that increased backpack weight/duration correlates directly with a higher risk of musculoskeletal disorder in students ages 6-18.
+
+-   Our first research question includes backpack weight, which is numerical and continuous, risk level of musculoskeletal disorder, which is an ordinal variable, and age which is numerical and discrete. Our second research question includes the daily duration of wearing a backpack in minutes, which is numerical and continuous, risk level of musculoskeletal disorder, which is an ordinal variable, and age which is numerical and discrete. Our third research question(s) involves two categorical variables and one numerical: backpack position, which is nominal, and risk level of musculoskeletal disorder, which is ordinal, and age which is discrete.
+
+
+## Glimpse of data
+
+```{r}
+#| label: load-data-1
+
+msd_raw <- read_excel("data/msd_risk_dataset(1).xlsx") |> 
+  mutate(id = row_number(), .before = 1)
+
+glimpse(msd_raw)
+```
+
+# Data 2
+
+## Introduction and data
+
+- The dataset was found on Kaggle.
+
+- The Kaggle page does not provide this information. The author, collection methodology, and data field are all left blank, so the original collection process and timeframe are unknown.
+
+- Each observation represents a unique insurance beneficiary and their associated information, including demographic attributes (age,sex,region), health-related attributes (BMI, number of children), lifestyle attributes (smoker status), and the resulting medical insurance charges billed to them. There are 1,338 rows and 8 columns, including the created identifier variable.
+
+- One concern is that we don’t know where the data really come from, since no source or collection method is shared. This makes it hard to know if that data is accurate or truly represents real insurance customers.There is no personal information like names or addresses, so privacy is not a big problem. But the data set does not include other things that could affect insurance cost, like health conditions, income, or type of insurance plan. Because of this, we should only make conclusions about this specific dataset, not about all insured people in general.
+
+
+## Research question
+-   How do smoking status, BMI, and age affect medical insurance charges among insurance beneficiaries? 
+-   Does the relationship between BMI and medical insurance charges differ between smokers and non-smoker in the US? 
+-   How do age, number of children, and smoking status influence medical insurance charges among insurance beneficiaries? 
+
+-   Our target population is insured individuals in the U.S. represented in this dataset: beneficiaries aged 18–64, described by age, sex, BMI, number of children, smoking status, and region. Smoking and obesity are both major, well-documented drivers of   healthcare spending in the U.S.; cigarette smoking cost the United States more than $600 billion in 2018, while obesity accounts for nearly $173 billion in medical expenditures each year. Understanding how these factors, along with age, jointly relate to insurance charges can help clarify which combination of risk factors are associated with the highest costs. This  project examines how smoking status, combined with BMI and age, relates to the medical insurance charges billed to individuals. We  hypothesize that smokers will have significantly higher insurance charges than non-smokers, and that this gap will be even larger for individuals with higher BMI and older age, since these factors may compound rather than act independently. 
+
+-   The key variables in this analysis are charges (numerical), smoker (logical), BMI (numerical), age (numerical), and children (numerical).
+
+
+## Glimpse of data
+
+```{r}
+#| label: load-data-2
+
+insurance_raw <- read.csv("data/insurance.csv")|> 
+  mutate(id = row_number(), .before = 1)
+
+glimpse(insurance_raw)
+```
