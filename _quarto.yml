@@ -5,14 +5,12 @@ project:
     - presentation.pdf
 
 author: 
-  - name: Kate Lin 
-  - name: Sahar Rahimi
-  - name: Shantay Williamson
+  - name: Kate Lin
   
 
 
 website:
-  title: SKS
+  title: MSD Analysis
   navbar:
     background: primary
     left:
@@ -20,15 +18,11 @@ website:
         href: index.qmd
       - text: Presentation
         href: presentation.pdf  
-      - text: Proposal
-        href: proposal.qmd
       - text: About
         href: about.qmd
-      - text: Contract
-        href: contract.qmd
     right:
       - icon: github
-        href: "https://github.com/sta199-su26-2/" 
+        href: "https://github.com/Mochimomobob/msd-analysis" 
 
 format:
   html:
