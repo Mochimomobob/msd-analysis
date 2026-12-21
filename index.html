@@ -431,6 +431,36 @@ Figure&nbsp;3
 </section>
 <section id="analysis" class="level2">
 <h2 class="anchored" data-anchor-id="analysis">Analysis</h2>
+<div class="cell">
+<div class="cell-output cell-output-stdout">
+<pre><code>        Predicted
+Actual    Low Medium High
+  Low    1871    289    4
+  Medium  273   1109  232
+  High      5    282 1348</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.7995566</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.202106</code></pre>
+</div>
+</div>
+<div class="cell">
+<div class="cell-output cell-output-stdout">
+<pre><code>        Predicted
+Actual    Low Medium High
+  Low    1847    312    5
+  Medium  285   1076  253
+  High     11    309 1315</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.78293</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.2200259</code></pre>
+</div>
+</div>
 <p>To evaluate the extent to which backpack characteristics influence the likelihood of a student experiencing musculoskeletal deformities, we modeled our ordinal response variable (msd_risk_level: Low, Medium, High) using a proportional odds logistic regression (<code>polr</code>).</p>
 <p>After running a backwards <code>stepAIC</code> from the full model with 18 parameters, only one variable (ID) was discarded. Essentially, all the parameters with the exception of the identifier contributed meaningfully to the variance in the outcome variable. Since this proposed model included highly specific clinical spine metrics (e.g., cervical and thoracic deviations), a simplified, more practical model was fit with only the more accessible predictor variables. To formally compare them, an Analysis of Variance was conducted. The test yielded a p-value of approximately 0 (p &lt; 0.05), leading us to reject the null hypothesis that the simpler model was equally effective. Furthermore, the more complex model had a significantly lower Akaike Information Criterion (AIC) than the simpler model (14876.43 and 15879.55, respectively). Hence, the former model was adopted to prevent a significant loss in predictive power. The model can be represented as follows:</p>
 <p><span class="math display">\[
