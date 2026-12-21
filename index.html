@@ -2,15 +2,13 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Kate Lin">
-<meta name="author" content="Sahar Rahimi">
-<meta name="author" content="Shantay Williamson">
 
-<title>Backpack Use and Spinal Deformity Risk Among Students Aged 6-18 – SKS</title>
+<title>Backpack Use and Spinal Deformity Risk Among Students Aged 6-18 – MSD Analysis</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -46,9 +44,9 @@ ul.task-list li input[type="checkbox"] {
 <script src="site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="site_libs/quarto-html/anchor.min.js"></script>
 <link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-447e42e69aaa9833c0ba1b986f430b20.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-76fa0636f8f0471db87466b1bb44c0ae.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="site_libs/bootstrap/bootstrap-29f036bc1c1ce0d3478d8c2f81da42e4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
@@ -292,7 +290,7 @@ window.Quarto = {
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="./index.html">
-    <span class="navbar-title">SKS</span>
+    <span class="navbar-title">MSD Analysis</span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -309,21 +307,13 @@ window.Quarto = {
 <span class="menu-text">Presentation</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="./proposal.html"> 
-<span class="menu-text">Proposal</span></a>
-  </li>  
-  <li class="nav-item">
     <a class="nav-link" href="./about.html"> 
 <span class="menu-text">About</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="./contract.html"> 
-<span class="menu-text">Contract</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item compact">
-    <a class="nav-link" href="https://github.com/sta199-su26-2/"> <i class="bi bi-github" role="img">
+    <a class="nav-link" href="https://github.com/Mochimomobob/msd-analysis"> <i class="bi bi-github" role="img">
 </i> 
 <span class="menu-text"></span></a>
   </li>  
@@ -356,11 +346,9 @@ window.Quarto = {
 <div class="quarto-title-meta">
 
     <div>
-    <div class="quarto-title-meta-heading">Authors</div>
+    <div class="quarto-title-meta-heading">Author</div>
     <div class="quarto-title-meta-contents">
              <p>Kate Lin </p>
-             <p>Sahar Rahimi </p>
-             <p>Shantay Williamson </p>
           </div>
   </div>
     
@@ -376,12 +364,12 @@ window.Quarto = {
 <p><strong>Abstract:</strong> Backpack use is common among school-aged children and may contribute to musculoskeletal disorders (MSD) risk <a href="https://health.stonybrookmedicine.edu/heavy-backpacks-and-kids-orthopedic-risks-and-how-to-prevent-them/">[1]</a>. This study examined the relationship between backpack characteristics and MSD risk among 21,652 students aged 6-18 using an ordinal proportional odds logistic regression model. Heavier backpack weight (OR = 2.06, 95% Cl: 1.97-2.15, p &lt;.001), longer daily load duration (OR = 1.05, 95% Cl: 1:04-1.05, p &lt;.001), and higher pain scores (OR = 1.94, 95% Cl: 1.90 - 1.99, p &lt; .001) were all associated with increased odds of higher MSD risk. Backpack positions was the strongest predictor, with students carrying their backpacks between the shoulder blades and lower back having 99% lower odds of higher MSD risk than students wearing backpacks significantly low on the back (OR = 0.01, 95% Cl: 0.012 - 0.016, p &lt; .001). Younger age was also associated with lower odds of MSD risk (OR = 0.69, 95% Cl: 0.67 - 0.72, p &lt; .001). These findings suggest that proper backpack positioning, limiting backpack weight, and reducing carrying duration may help decrease the risk of musculoskeletal disorders in school-aged children.</p>
 <section id="introduction" class="level2">
 <h2 class="anchored" data-anchor-id="introduction">Introduction</h2>
-<p>Roughly 90% of students in the US wear a backpack to school, placing a heavy load on their spine <a href="https://health.stonybrookmedicine.edu/heavy-backpacks-and-kids-orthopedic-risks-and-how-to-prevent-them/">[1]</a>. Over time, this may put them at risk of spinal deformity and associated back pain. Therefore, it is crucial to assess the role of backpack weight, duration, and position in contributing to spinal deformity risk <a href="https://www.who.int/news-room/fact-sheets/detail/musculoskeletal-conditions">[2]</a>. Musculoskeletal disorders encompass over 150 unique conditions that affect muscles, bones, joints, and connective tissues. This includes spinal deformities, which are characterized by misaligned vertebrae that cause abnormal spinal curvature as a result <a href="https://www.dukehealth.org/treatments/spine/scoliosis">[3]</a>. They can cause discomfort or pain, breathing trouble, and loss of motion. Approximately 4% of the global adolescent population has some degree of idiopathic spinal deformity <a href="https://www.mdpi.com/journal/jcm/special_issues/W7F92Z92HF">[4]</a>. We hypothesize that increased backpack weight/duration correlates directly with a higher risk of musculoskeletal disorder in students ages 6-18.</p>
+<p>Roughly 90% of students in the US wear a backpack to school, placing a heavy load on their spine <a href="https://health.stonybrookmedicine.edu/heavy-backpacks-and-kids-orthopedic-risks-and-how-to-prevent-them/">[1]</a>. Over time, this may put them at risk of spinal deformity and associated back pain. Therefore, it is crucial to assess the role of backpack weight, duration, and position in contributing to spinal deformity risk <a href="https://www.who.int/news-room/fact-sheets/detail/musculoskeletal-conditions">[2]</a>. Musculoskeletal disorders encompass over 150 unique conditions that affect muscles, bones, joints, and connective tissues. This includes spinal deformities, which are characterized by misaligned vertebrae that cause abnormal spinal curvature as a result <a href="https://www.dukehealth.org/treatments/spine/scoliosis">[3]</a>. They can cause discomfort or pain, breathing trouble, and loss of motion. Approximately 4% of the global adolescent population has some degree of idiopathic spinal deformity <a href="https://www.mdpi.com/journal/jcm/special_issues/W7F92Z92HF">[4]</a>. It is hypothesized that increased backpack weight/duration correlates directly with a higher risk of musculoskeletal disorder in students ages 6-18.</p>
 <p><strong>Research Question:</strong> To what extent do backpack characteristics influence the likelihood of experiencing a higher risk of musculoskeletal deformities in students, and which factors contribute most?</p>
 </section>
 <section id="data" class="level2">
 <h2 class="anchored" data-anchor-id="data">Data</h2>
-<p>Our data come from a dataset on backpack use and musculoskeletal disorder (MSD) risk in students, sourced from <a href="https://www.kaggle.com/datasets/mrhmnshu/musculoskeletal-disorders-risk-in-students">Kaggle</a> and originally collected by the American Academy of Pediatrics (AAP) and the American Academy of Orthopaedic Surgeons (AAOS). The exact data collection methodology and time period are not documented by the data providers, which we discuss further as a limitation in the Discussion section.</p>
+<p>The data come from a dataset on backpack use and musculoskeletal disorder (MSD) risk in students, sourced from <a href="https://www.kaggle.com/datasets/mrhmnshu/musculoskeletal-disorders-risk-in-students">Kaggle</a> and originally collected by the American Academy of Pediatrics (AAP) and the American Academy of Orthopaedic Surgeons (AAOS). The exact data collection methodology and time period are not documented by the data providers, which is discussed further as a limitation in the Discussion section.</p>
 <p>Each row represents one student between the ages of 6 and 18, along with their physical attributes, backpack use, and spinal posture measurements. The raw data contain 21,652 observations, each representing a unique student. Variables of interest include:</p>
 <ul>
 <li><strong>Backpack weight</strong>, in kilograms</li>
@@ -391,10 +379,10 @@ window.Quarto = {
 <li><strong>Pain score</strong>, a self-reported measure of back pain</li>
 <li><strong>Risk level of musculoskeletal disorder (MSD)</strong>, our outcome of interest, an ordinal variable with levels Low, Medium, and High.</li>
 </ul>
-<p>The dataset also includes measurements of postural deviation while wearing the backpack (e.g., how much the neck, upper back, lower back, and head position shift from a neutral, at-rest baseline), which we explored as potential predictors of MSD risk.</p>
-<p>We standardized all variable names to lowercase for consistency. The MSD risk level outcome was revealed into an explicitly ordered factor (Low&lt;Medium&lt;High) to reflect its ordinal nature for modeling. Similarly, backpack_position was recorded from three verbose text categories into shorter, more interpretable labels, Significantly low, Slightly lower on back, and Between shoulder blades and lower back, and releveled into their natural low-to-high order.</p>
-<p>We removed the neutral (baseline, at rest) posture variables, neutral cervical curve, thoracic curve, lumbar curve, pelvic tilt, CVA, shoulder alignment, and head tilt, because these only measure how a student’s spine looks normally, at rest. Since our project is about how backpacks affect the spine, we kept the deviation variables instead, which show how much a student’s posture changes while wearing the backpack.</p>
-<p>We then split the cleaned data into training and testing sets (set.seed(6626) for reproducibility), using the training set for exploratory analysis and model fitting and reserving the testing set for later evaluation..</p>
+<p>The dataset also includes measurements of postural deviation while wearing the backpack (e.g., how much the neck, upper back, lower back, and head position shift from a neutral, at-rest baseline), which were explored as potential predictors of MSD risk.</p>
+<p>All variable names were standardized to lowercase for consistency. The MSD risk level outcome was revealed into an explicitly ordered factor (Low&lt;Medium&lt;High) to reflect its ordinal nature for modeling. Similarly, backpack_position was recorded from three verbose text categories into shorter, more interpretable labels, Significantly low, Slightly lower on back, and Between shoulder blades and lower back, and releveled into their natural low-to-high order.</p>
+<p>The neutral (baseline, at rest) posture variables, neutral cervical curve, thoracic curve, lumbar curve, pelvic tilt, CVA, shoulder alignment, and head tilt were removed, because these only measure how a student’s spine looks normally, at rest. Since this study is about how backpacks affect the spine, the deviation variables were kept instead, which show how much a student’s posture changes while wearing the backpack.</p>
+<p>The cleaned data was then split into training and testing sets (set.seed(6626) for reproducibility), using the training set for exploratory analysis and model fitting and reserving the testing set for later evaluation.</p>
 <div class="cell">
 <div class="cell-output-display">
 <div id="fig-eda-2" class="quarto-float quarto-figure quarto-figure-center anchored" width="672">
