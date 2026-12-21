@@ -297,6 +297,50 @@ anova(pract_fit, final_fit) |>
 ```
 
 ```{r}
+#| label: final-prediction
+
+f_pred_class <- predict(final_fit, newdata = msd_test, type = "class")
+f_pred_prob  <- predict(final_fit, newdata = msd_test, type = "probs")
+
+# Confusion matrix: actual categories by predicted categories
+table(
+  Actual = msd_test$msd_risk_level,
+  Predicted = f_pred_class
+)
+
+# Overall accuracy
+mean(f_pred_class == msd_test$msd_risk_level)
+
+# Ordinal error: 0 = correct, 1 = off by one category, 2 = off by two
+f_actual_num <- as.integer(msd_test$msd_risk_level)
+f_pred_num   <- as.integer(f_pred_class)
+
+mean(abs(f_actual_num - f_pred_num))
+```
+
+```{r}
+#| label: pract-prediction
+
+p_pred_class <- predict(pract_fit, newdata = msd_test, type = "class")
+p_pred_prob  <- predict(pract_fit, newdata = msd_test, type = "probs")
+
+# Confusion matrix: actual categories by predicted categories
+table(
+  Actual = msd_test$msd_risk_level,
+  Predicted = p_pred_class
+)
+
+# Overall accuracy
+mean(p_pred_class == msd_test$msd_risk_level)
+
+# Ordinal error: 0 = correct, 1 = off by one category, 2 = off by two
+p_actual_num <- as.integer(msd_test$msd_risk_level)
+p_pred_num   <- as.integer(p_pred_class)
+
+mean(abs(p_actual_num - p_pred_num))
+```
+
+```{r}
 #| label: intercept-probs
 #| eval: false
 exp(-17.92)/(1 + exp(-17.92))
