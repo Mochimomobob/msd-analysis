@@ -298,6 +298,7 @@ anova(pract_fit, final_fit) |>
 
 ```{r}
 #| label: final-prediction
+#| include: false
 
 f_pred_class <- predict(final_fit, newdata = msd_test, type = "class")
 f_pred_prob  <- predict(final_fit, newdata = msd_test, type = "probs")
@@ -320,6 +321,7 @@ mean(abs(f_actual_num - f_pred_num))
 
 ```{r}
 #| label: pract-prediction
+#| #| include: false
 
 p_pred_class <- predict(pract_fit, newdata = msd_test, type = "class")
 p_pred_prob  <- predict(pract_fit, newdata = msd_test, type = "probs")
