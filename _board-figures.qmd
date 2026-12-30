@@ -1,0 +1,217 @@
+---
+title: Six-panel board preview
+format: html
+engine: knitr
+execute:
+  echo: true
+---
+
+This earlier layout includes the weight curve. Use the separate board plots document for the seven individual graphs. Run the export block manually to replace the existing preview files.
+
+## Data and calculations
+
+### Models and test predictions
+
+```{r}
+#| label: preview-data
+library(MASS)
+d=readRDS("msd_test.rds")
+f=readRDS("models/final_fit.rds")
+s=readRDS("models/pract_fit.rds")
+a=as.integer(d$msd_risk_level)
+p=predict(f,d,type="probs")
+pred=max.col(p)
+simple=as.integer(predict(s,d))
+cm=table(a,pred)
+```
+
+### Model performance
+
+```{r}
+#| label: preview-metrics
+metrics=function(x)c(mean(x==a),mean(x[a==3]==3),mean(abs(x-a)),sum(abs(x-a)==2))
+m=cbind(metrics(simple),metrics(pred))
+print(m)
+```
+
+### Backpack position
+
+```{r}
+#| label: preview-position
+pos=t(sapply(levels(d$backpack_position),function(l){
+  tmp=d;tmp$backpack_position[]=l;colMeans(predict(f,tmp,type="probs"))
+}))
+```
+
+### Weight curve and confidence intervals
+
+```{r}
+#| label: preview-weight
+X=model.matrix(delete.response(terms(f)),d)[,-1]
+b=coef(f)
+V=vcov(f)
+# Average predicted probabilities and pointwise delta-method uncertainty
+curveAt=function(w){
+ x=X;x[,"backpack_weight"]=w
+ eta=drop(x%*%b)
+ q=plogis(outer(-eta,f$zeta,"+"))
+ h=q*(1-q)
+ G=cbind(-crossprod(h,x)/nrow(x),diag(colMeans(h)))
+ H=rbind(G[1,],G[2,]-G[1,],-G[2,])
+ c(colMeans(cbind(q[,1],q[,2]-q[,1],1-q[,2])),1.96*sqrt(diag(H%*%V%*%t(H))))
+}
+w=seq(0,15,.1)
+cur=t(sapply(w,curveAt))
+```
+
+### Permutation importance
+
+```{r}
+#| label: preview-importance
+# Shuffle each original predictor as a unit, including both position indicators
+set.seed(6626)
+vars=attr(terms(f),"term.labels")
+imp=sapply(vars,function(v){
+ z=drop(X[,startsWith(colnames(X),v) & (colnames(X)==v | v%in%c("gender","backpack_position")),drop=FALSE]%*%b[startsWith(names(b),v) & (names(b)==v | v%in%c("gender","backpack_position"))])
+ eta=drop(X%*%b)-z
+ mean(replicate(50,{
+  u=eta+sample(z)
+  l=plogis(f$zeta[1]-u);r=plogis(f$zeta[2]-u)
+  mean(abs(max.col(cbind(l,r-l,1-r))-a))
+ }))-m[3,2]
+})
+bag_labels <- c(backpack_position = "Backpack position",
+                backpack_weight = "Backpack weight",
+                daily_load_duration = "Daily load duration",
+                backpack_height = "Backpack height")
+bag_importance <- sort(imp[names(bag_labels)], decreasing = TRUE)
+print(bag_importance)
+```
+
+### Calibration bins
+
+```{r}
+#| label: preview-calibration
+cal=lapply(1:3,function(j){
+ g=cut(p[,j],seq(0,1,.1),include.lowest=TRUE)
+ cbind(tapply(p[,j],g,mean),tapply(a==j,g,mean),table(g))
+})
+print(cal)
+```
+
+## Layout
+
+### Colors and drawing helpers
+
+```{r}
+#| label: preview-style
+nav="#14274C";mut="#455979";blue="#3057C7";pink="#C13668";pal=c("#087977","#6353BE",pink);gray="#DFE6F2"
+risk=c("Low","Medium","High")
+Tt=function(x,y,t,size=15,col=nav,b=FALSE,ad=.5,rot=0)text(x,y,t,cex=size/12,col=col,font=1+b,adj=c(ad,.5),srt=rot)
+boxx=function(x,y,w,h,c)rect(x,y,x+w,y+h,col=c,border=NA)
+ln=function(x,y,X,Y,c=gray,k=1)segments(x,y,X,Y,col=c,lwd=k)
+pct=function(x)sprintf("%.1f%%",x*100)
+legendR=function(){for(j in 1:3){x=132+(j-1)*116;points(x,67,pch=16,col=pal[j],cex=1.35);Tt(x+13,67,risk[j],15,mut,F,0)}}
+```
+
+### Draw the six panels
+
+```{r}
+#| label: preview-panels
+panel=function(i){
+ boxx(0,0,580,400,"white")
+ boxx(20,17,30,30,blue);Tt(35,32,LETTERS[i],17,"white",T)
+ Tt(63,32,c("Backpack position and MSD risk","Backpack weight and MSD risk","Which backpack features matter most?","Do spinal measurements help?","Actual vs. predicted risk","How well do probabilities match?")[i],22,nav,T,0)
+ if(i%in%c(1,2,6))legendR()
+ if(i==1){
+ for(j in 1:3){
+ y=123+78*(j-1)
+ Tt(164,y,c("Significantly\nlow","Slightly lower\non the back","Between shoulder\nblades and lower back")[j],14,mut,F,1)
+ x=177
+ for(k in 1:3){z=380*pos[j,k];boxx(x,y-23,z,46,pal[k]);Tt(x+z/2,y,pct(pos[j,k]),15,"white",T);x=x+z}
+ }
+ Tt(368,331,"Average predicted probability",15,mut)
+ }
+ if(i%in%c(2,6)){
+ x=function(v)83+461*v;y=function(v)299-205*v
+ for(v in (0:4)/4){ln(83,y(v),544,y(v));Tt(73,y(v),paste0(v*100,"%"),13,mut,F,1)}
+ Tt(19,197,if(i==2)"Predicted probability" else "Observed proportion",14,mut,rot=90)
+ for(v in if(i==2)(0:5)/5 else (0:4)/4)Tt(x(v),315,if(i==2)15*v else paste0(v*100,"%"),14,mut)
+ Tt(313,339,if(i==2)"Backpack weight (kg)" else "Mean predicted probability",15,mut)
+ if(i==2){
+ for(j in 1:3){
+ xx=x(w/15);u=cur[,j];e=cur[,j+3]
+ polygon(c(xx,rev(xx)),y(c(u-e,rev(u+e))),col=adjustcolor(pal[j],.27),border=NA)
+ lines(xx,y(u),col=pal[j],lwd=2.6)
+ }
+ }else{
+ segments(x(0),y(0),x(1),y(1),lwd=2,lty=2,col=mut)
+ for(j in 1:3){z=cal[[j]];lines(x(z[,1]),y(z[,2]),col=pal[j],lwd=2);points(x(z[,1]),y(z[,2]),pch=c(16,17,15)[j],col=pal[j],cex=1.05)}
+ }}
+ if(i==3){
+ Tt(24,68,"Increase in mean absolute error after shuffling each predictor",15,mut,F,0)
+ for(j in seq_along(bag_importance)){
+  v=bag_importance[j];y=119+62*(j-1);w=298*v/max(bag_importance)
+  Tt(178,y,bag_labels[names(v)],16,mut,F,1);boxx(190,y-15,w,30,pink);Tt(199+w,y,sprintf("%.3f",v),16,nav,T,0)}
+ }
+ if(i==4){
+ for(k in 1:2){cc=c("#A4B8E7",blue)[k];boxx(83+210*(k-1),61,14,14,cc);Tt(105+210*(k-1),68,c("Without spinal data","With spinal data")[k],15,mut,F,0)
+ for(j in 1:2){x=163+234*(j-1)+72*(k-1);v=m[j,k];boxx(x-32,273-174*v,64,174*v,cc);Tt(x,258-174*v,sprintf("%.2f%%",100*v),14,nav,T)}
+ }
+ ln(65,273,539,273)
+ for(v in (0:2)/2)Tt(56,273-174*v,paste0(100*v,"%"),13,mut,F,1)
+ Tt(199,293,"Overall accuracy",16,nav,T);Tt(433,293,"High-risk sensitivity",16,nav,T)
+ Tt(290,332,"Mean absolute error fell from 0.220 to 0.202 risk levels.",15,mut)
+ }
+ if(i==5){
+ Tt(329,67,"Predicted risk",16,mut,T);Tt(36,218,"Actual risk",16,mut,T,rot=90)
+ for(j in 1:3){
+ Tt(329+(j-2)*130,97,risk[j],15,mut,T);Tt(121,218+(j-2)*71,risk[j],15,mut,T,1)
+ for(k in 1:3){
+ x=329+(k-2)*130;y=218+(j-2)*71
+ boxx(x-63,y-33,126,66,if(j==k)blue else if(abs(j-k)==2)"#FCE0EA" else "#E8EEFC")
+ Tt(x,y,format(cm[j,k],big.mark=","),21,if(j==k)"white" else if(abs(j-k)==2)pink else nav,T)
+ }}
+ }
+ boxx(18,356,544,1,gray)
+ Tt(290,378,c("High-risk probability ranged from 18.8% to 50.9%.","Shading shows pointwise 95% confidence intervals.","Final model, averaged over 50 shuffles per characteristic.","Accuracy rose by 1.66 percentage points with spinal data.","Only 9 of 5,413 predictions missed by two risk levels.","The dashed line shows perfect agreement. Bins span 10%.")[i],15,nav,T)
+}
+```
+
+### Arrange the board
+
+```{r}
+#| label: preview-layout
+canvas=function(W,H){par(mar=rep(0,4),xaxs="i",yaxs="i",family="sans",lend=1);plot.new();plot.window(c(0,W),c(H,0))}
+board=function(){
+ canvas(1200,1400);boxx(0,0,1200,1400,"#E7EEFB");boxx(0,0,1200,157,nav)
+ Tt(24,34,"Results & In-Silico Validation",32,"white",T,0)
+ Tt(1174,35,"Internal validation on 5,413 held-out records",17,"#CFDDFB",F,1)
+ for(j in 1:3){x=200+400*(j-1);Tt(x,89,c("79.96%","82.45%","0.202")[j],34,c("#96E4DA","#FFADC9","#B4C9FF")[j],T);Tt(x,130,c("Overall accuracy","High-risk sensitivity","Mean absolute error (risk levels)")[j],17,"white");if(j<3)ln(x+200,72,x+200,136,"#526386")}
+ for(i in 1:6){X=14+592*((i-1)%%2);Y=169+410*((i-1)%/%2);par(usr=c(-X,1200-X,1400-Y,-Y));panel(i)}
+}
+```
+
+### Preview the complete layout
+
+```{r}
+#| label: preview-display
+#| fig-width: 16.667
+#| fig-height: 19.444
+#| out-width: 100%
+board()
+```
+
+### Export the PNGs and PDF manually
+
+```{r}
+#| label: preview-export
+#| eval: false
+out="board-figures";dir.create(out,showWarnings=FALSE)
+png(file.path(out,"MSD-preview.png"),1200,1400,res=72,type="cairo");board();dev.off()
+cairo_pdf(file.path(out,"MSD-results.pdf"),1200/72,1400/72);board();dev.off()
+for(i in 1:6){
+ png(file.path(out,paste0(LETTERS[i],"-",c("position","weight","importance","comparison","confusion","calibration")[i],".png")),2320,1600,res=288,type="cairo");canvas(580,400);panel(i);dev.off()
+}
+```
+

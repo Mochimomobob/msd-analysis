@@ -1,0 +1,94 @@
+---
+title: Ordinal discrimination
+format: html
+engine: knitr
+execute:
+  echo: true
+---
+
+Compare the probability of correctly ranking a Low, Medium and High record using each model. See [three-group ROC methods](https://pmc.ncbi.nlm.nih.gov/articles/PMC3595562/).
+
+## Volume under the ROC surface
+
+### Test data
+
+```{r}
+#| label: vus-data
+library(MASS)
+test <- readRDS("msd_test.rds")
+groups <- c("Low", "Medium", "High")
+y <- test$msd_risk_level
+stopifnot(identical(levels(y), groups), !anyNA(y), all(table(y) > 0))
+```
+
+### Continuous model scores
+
+```{r}
+#| label: vus-scores
+score <- function(fit) {
+  stopifnot(identical(fit$lev, groups), fit$method == "logistic")
+  tt <- delete.response(terms(fit))
+  mf <- model.frame(tt, test, xlev = fit$xlevels, na.action = na.fail)
+  X <- model.matrix(tt, mf, contrasts.arg = fit$contrasts)
+  eta <- drop(X[, names(coef(fit)), drop = FALSE] %*% coef(fit))
+  # Verify the direction and scale using the fitted high-risk probability.
+  prob <- predict(fit, test, type = "probs")
+  stopifnot(max(abs(plogis(eta - fit$zeta[2]) - prob[, "High"])) < 1e-10)
+  # Scores are distinct here. Revisit tie handling if the data change.
+  stopifnot(!anyDuplicated(eta))
+  eta
+}
+scores <- list(Final = score(readRDS("models/final_fit.rds")),
+               Practical = score(readRDS("models/pract_fit.rds")))
+idx <- split(seq_along(y), y)
+```
+
+### Estimate VUS
+
+```{r}
+#| label: vus-estimates
+# For each Medium record, count Low records below it and High records
+# above it. Their product counts correctly ordered triples for that record.
+vus <- function(s) {
+  mid <- s[idx$Medium]
+  below <- findInterval(mid, sort(s[idx$Low]))
+  above <- length(idx$High) - findInterval(mid, sort(s[idx$High]))
+  mean((below / length(idx$Low)) * (above / length(idx$High)))
+}
+estimate <- vapply(scores, vus, numeric(1))
+
+print(estimate)
+```
+
+### Check the weighted estimator
+
+```{r}
+#| label: vus-check
+# Paired stratified bootstrap, conditional on the two fitted models.
+# Reuse the score order and count sampled records by their multiplicity.
+orders <- lapply(scores, order)
+weighted_vus <- function(ord, counts) {
+  g <- as.integer(y)[ord]
+  w <- counts[ord]
+  below <- cumsum(w * (g == 1)) / length(idx$Low)
+  above <- 1 - cumsum(w * (g == 3)) / length(idx$High)
+  sum(w * (g == 2) * below * above) / length(idx$Medium)
+}
+check <- vapply(orders, weighted_vus, numeric(1), counts = rep(1, length(y)))
+stopifnot(max(abs(estimate - check)) < 1e-12)
+```
+
+### Paired bootstrap confidence intervals
+
+```{r}
+#| label: vus-bootstrap
+set.seed(6626)
+draws <- replicate(2000, {
+  sampled <- unlist(lapply(idx, sample, replace = TRUE), use.names = FALSE)
+  vapply(orders, weighted_vus, numeric(1), counts = tabulate(sampled, length(y)))
+})
+draws <- rbind(draws, Difference = draws[1, ] - draws[2, ])
+values <- c(estimate, Difference = unname(estimate[1] - estimate[2]))
+print(cbind(VUS = values, t(apply(draws, 1, quantile, c(.025, .975)))))
+```
+

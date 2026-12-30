@@ -1,0 +1,342 @@
+---
+title: Science fair board plots
+format: html
+engine: knitr
+execute:
+  echo: true
+---
+
+Run the two setup blocks first. Each figure block draws its own plot. Edit the colors and settings below, then rerun the desired block.
+
+## Setup
+
+### Colors and settings
+
+```{r}
+#| label: plots-settings
+library(MASS)
+
+# Edit colors and settings here. Each plot has its own title and labels.
+risk_colors <- c(Low = "#087977", Medium = "#6353BE", High = "#C13668")
+blue <- "#3057C7"
+pink <- "#C13668"
+ink <- "#14274C"
+light <- "#DFE6F2"
+shuffles <- 50
+
+n_bins <- 10
+```
+
+### Models, predictions and shared styling
+
+```{r}
+#| label: plots-data
+test <- readRDS("msd_test.rds")
+train <- readRDS("msd_train.rds")
+final <- readRDS("models/final_fit.rds")
+practical <- readRDS("models/pract_fit.rds")
+risk <- names(risk_colors)
+stopifnot(identical(levels(test$msd_risk_level), risk),
+          identical(final$lev, risk), identical(practical$lev, risk))
+actual <- as.integer(test$msd_risk_level)
+prob <- predict(final, test, type = "probs")
+pred <- max.col(prob, ties.method = "first")
+pract_pred <- as.integer(predict(practical, test, type = "class"))
+pct <- function(x) sprintf("%.1f%%", 100 * x)
+style <- function(left = 5, bottom = 4, top = 4) {
+  par(mar = c(bottom, left, top, 1.5), las = 1, bty = "n",
+      col.axis = ink, col.lab = ink, col.main = ink, fg = ink,
+      cex.main = 1.18, cex.axis = .9, mgp = c(2.6, .65, 0))
+}
+```
+
+## Results & In-Silico Validation
+
+### Backpack position and predicted risk
+
+```{r}
+#| label: fig-position
+#| fig-width: 10
+#| fig-height: 6
+# Set every test record to each position in turn, keeping other inputs fixed.
+plot_position <- function() {
+  old <- par(c("mar","las","bty","col.axis","col.lab","col.main","fg","cex.main","cex.axis","mgp")); on.exit(par(old))
+  style(left = 11, top = 5)
+  positions <- levels(test$backpack_position)
+  averages <- sapply(positions, function(position) {
+    tmp <- test
+    tmp$backpack_position[] <- position
+    colMeans(predict(final, tmp, type = "probs"))
+  })
+  labels <- c("Significantly\nlow", "Slightly lower\non the back",
+              "Between shoulder\nblades and\nlower back")
+  y <- barplot(averages, horiz = TRUE, col = risk_colors, border = NA,
+               names.arg = labels, cex.names = .85, axes = FALSE,
+               xlim = c(0, 1), xlab = "Average predicted probability")
+  axis(1, at = (0:4)/4, labels = paste0(0:4 * 25, "%"))
+  centers <- apply(averages, 2, cumsum) - averages/2
+  text(as.vector(centers), rep(y, each = 3), pct(averages),
+       col = "white", font = 2, cex = .85)
+  title("Backpack position and predicted MSD risk", line = 3)
+  legend(mean(par("usr")[1:2]), grconvertY(1, "npc", "user") + 1.3 * par("cxy")[2], xjust = .5, yjust = .5, xpd = NA, horiz = TRUE,
+         legend = risk, fill = risk_colors, border = NA, bty = "n")
+  invisible(averages)
+}
+
+
+plot_position()
+```
+
+### Permutation importance of backpack characteristics
+
+```{r}
+#| label: fig-importance
+#| fig-width: 10
+#| fig-height: 6
+# Compute once. To change the shuffle count, rerun the assignment below.
+# This shortcut permutes each additive term's contribution to X beta.
+# It keeps the two indicator columns for backpack position together.
+compute_importance <- function(repeats = shuffles) {
+  set.seed(6626)
+  tt <- delete.response(terms(final))
+  X <- model.matrix(tt, test, contrasts.arg = final$contrasts)
+  b <- coef(final)
+  eta <- drop(X[, names(b)] %*% b)
+  baseline <- mean(abs(actual - pred))
+  vars <- attr(tt, "term.labels")
+  stopifnot(final$method == "logistic", all(attr(tt, "order") == 1))
+  changes <- sapply(seq_along(vars), function(j) {
+    cols <- colnames(X)[attr(X, "assign") == j]
+    part <- drop(X[, cols, drop = FALSE] %*% b[cols])
+    mean(replicate(repeats, {
+      score <- eta - part + sample(part)
+      low <- plogis(final$zeta[1] - score)
+      mid_or_less <- plogis(final$zeta[2] - score)
+      probs <- cbind(low, mid_or_less - low, 1 - mid_or_less)
+      mean(abs(actual - max.col(probs)))
+    })) - baseline
+  })
+  sort(setNames(changes, vars), decreasing = TRUE)
+}
+importance <- compute_importance()
+bag_labels <- c(backpack_position = "Backpack position",
+                backpack_weight = "Backpack weight",
+                daily_load_duration = "Daily load duration",
+                backpack_height = "Backpack height")
+bag_importance <- sort(importance[names(bag_labels)], decreasing = TRUE)
+
+plot_importance <- function() {
+  old <- par(c("mar","las","bty","col.axis","col.lab","col.main","fg","cex.main","cex.axis","mgp")); on.exit(par(old))
+  style(left = 12, bottom = 5)
+  values <- rev(bag_importance)
+  labels <- bag_labels[names(values)]
+
+
+
+  y <- barplot(values, names.arg = labels, horiz = TRUE, cex.names = .82,
+               col = pink, border = NA,
+               xlim = c(min(0, values), max(values) * 1.25),
+               main = "Permutation importance of backpack characteristics", xlab = "Increase in mean absolute error")
+  text(pmax(0, values), y, sprintf("%.3f", values), pos = 4, cex = .85)
+  mtext(sprintf("Averages over %d shuffles per characteristic using the final model.", shuffles), side = 1, line = 3.7, cex = .8)
+}
+
+
+plot_importance()
+```
+
+### Practical and final model comparison
+
+```{r}
+#| label: fig-comparison
+#| fig-width: 10
+#| fig-height: 6
+metrics <- function(x) {
+  c(Accuracy = mean(x == actual),
+    Sensitivity = mean(x[actual == 3] == 3),
+    MAE = mean(abs(x - actual)),
+    Extreme_errors = sum(abs(x - actual) == 2))
+}
+comparison <- rbind(Practical = metrics(pract_pred), Final = metrics(pred))
+plot_comparison <- function() {
+  old <- par(c("mar","las","bty","col.axis","col.lab","col.main","fg","cex.main","cex.axis","mgp")); on.exit(par(old))
+  style(bottom = 5)
+  vals <- comparison[, 1:2]
+  colors <- c("#A4B8E7", blue)
+  x <- barplot(vals, beside = TRUE, col = colors, border = NA, ylim = c(0, 1.05),
+               axes = FALSE, names.arg = c("Accuracy", "High-risk sensitivity"),
+               main = "Model performance on held-out records")
+  axis(2, at = (0:4)/4, labels = paste0(0:4 * 25, "%"))
+  text(x, vals + .04, sprintf("%.2f%%", 100 * vals), font = 2, cex = .85)
+  legend("top", legend = rownames(vals), fill = colors, horiz = TRUE,
+         bty = "n", border = NA, cex = .9)
+  mtext(sprintf("Mean absolute error     Practical %.3f     Final %.3f",
+                comparison[1, "MAE"], comparison[2, "MAE"]), 1, line = 3, cex = .9)
+}
+
+
+plot_comparison()
+```
+
+### Confusion matrix
+
+```{r}
+#| label: fig-confusion
+#| fig-width: 10
+#| fig-height: 6
+cm <- table(Actual = factor(actual, 1:3, risk), Predicted = factor(pred, 1:3, risk))
+plot_confusion <- function() {
+  old <- par(c("mar","las","bty","col.axis","col.lab","col.main","fg","cex.main","cex.axis","mgp")); on.exit(par(old))
+  style(left = 7)
+  plot(NA, xlim = c(.5, 3.5), ylim = c(3.5, .5), axes = FALSE,
+       xlab = "Predicted risk", ylab = "", main = "Final model classification")
+  axis(1, 1:3, risk, tick = FALSE)
+  axis(2, 1:3, risk, tick = FALSE)
+  mtext("Actual risk", 2, line = 5, las = 0)
+  for (i in 1:3) for (j in 1:3) {
+    fill <- c(blue, "#E8EEFC", "#FCE0EA")[abs(i-j) + 1]
+    rect(j-.49, i-.49, j+.49, i+.49, col = fill, border = NA)
+    text(j, i, format(cm[i,j], big.mark = ","), font = 2, cex = 1.35,
+         col = if (i == j) "white" else if (abs(i-j) == 2) pink else ink)
+  }
+}
+
+
+plot_confusion()
+```
+
+### Probability calibration
+
+```{r}
+#| label: fig-calibration
+#| fig-width: 10
+#| fig-height: 6
+plot_calibration <- function(bins = n_bins) {
+  old <- par(c("mar","las","bty","col.axis","col.lab","col.main","fg","cex.main","cex.axis","mgp")); on.exit(par(old))
+  style(left = 5)
+  plot(NA, xlim = 0:1, ylim = 0:1, axes = FALSE, main = "Probability calibration",
+       xlab = "Mean predicted probability", ylab = "Observed proportion")
+  for (side in 1:2) axis(side, (0:4)/4, paste0(0:4 * 25, "%"))
+  abline(0, 1, lty = 2, lwd = 2, col = "gray40")
+  for (j in 1:3) {
+    bin <- cut(prob[, j], seq(0, 1, length.out = bins + 1), include.lowest = TRUE)
+    x <- tapply(prob[, j], bin, mean)
+    y <- tapply(actual == j, bin, mean)
+    lines(x, y, type = "o", col = risk_colors[j], pch = 14 + j, lwd = 2)
+  }
+  legend("topleft", c(risk, "Perfect calibration"), col = c(risk_colors, "gray40"),
+         lty = c(1, 1, 1, 2), pch = c(15:17, NA), lwd = 2, bty = "n", cex = .85)
+}
+
+
+plot_calibration()
+```
+
+## Statistical Analysis
+
+### Adjusted odds ratios
+
+```{r}
+#| label: fig-forest
+#| fig-width: 10
+#| fig-height: 9
+# Wald intervals on the log-odds scale. Exclude the two model cutpoints.
+# Continuous predictors are per one recorded unit.
+b <- coef(final)
+se <- sqrt(diag(vcov(final))[names(b)])
+odds <- exp(cbind(OR = b, lower = b - qnorm(.975)*se, upper = b + qnorm(.975)*se))
+term_labels <- c(age = "Age", genderMale = "Male vs. female", height = "Height",
+  weight = "Body weight", pain_score = "Pain score", backpack_weight = "Backpack weight",
+  backpack_height = "Backpack height", daily_load_duration = "Daily load duration",
+  "backpack_positionSlightly lower on back" = "Slightly lower on back",
+  "backpack_positionBetween shoulder blades and lower back" = "Between shoulder blades\nand lower back",
+  cervical_deviation = "Cervical deviation", thoracic_deviation = "Thoracic deviation",
+  lumbar_deviation = "Lumbar deviation", cva_deviation = "CVA deviation",
+  shoulder_deviation = "Shoulder deviation", head_tilt_deviation = "Head tilt deviation")
+stopifnot(setequal(names(term_labels), rownames(odds)))
+plot_forest <- function() {
+  old <- par(c("mar","las","bty","col.axis","col.lab","col.main","fg","cex.main","cex.axis","mgp")); on.exit(par(old))
+  style(left = 13, bottom = 5)
+  z <- odds[names(term_labels), ]
+  y <- c(19:15, 12:10, 9, 7.5, 5:0)
+  colors <- rep(c(blue, pink, risk_colors[1]), c(5, 5, 6))
+  plot(NA, xlim = range(c(.01, 3, z)), ylim = c(-.6, 20.6), log = "x",
+       axes = FALSE, ylab = "", xlab = "Adjusted odds ratio (log scale)",
+       main = "Odds of a higher MSD risk category")
+  ticks <- c(.01, .03, .1, .3, 1, 3)
+  axis(1, ticks, as.character(ticks))
+  abline(v = 1, lty = 2, col = "gray40")
+  text(10^par("usr")[1], y, term_labels,
+       pos = 2, xpd = NA, cex = .78)
+  text(10^par("usr")[1], c(20.25, 13.35, 6.25),
+       c("Student", "Backpack", "Postural deviations"),
+       pos = 2, xpd = NA, font = 2, cex = .85, col = c(blue, pink, risk_colors[1]))
+  segments(z[, "lower"], y, z[, "upper"], y, lwd = 2, col = colors)
+  points(z[, "OR"], y, pch = 16, col = colors)
+  mtext("95% Wald intervals. Both position comparisons use significantly low as reference.",
+        1, line = 3.8, cex = .75)
+}
+
+
+plot_forest()
+```
+
+### Proportional odds diagnostic
+
+```{r}
+#| label: fig-assumption
+#| fig-width: 10
+#| fig-height: 9
+# Fit two adjusted binary logistic regressions to the TRAINING data.
+# Similar slopes support the assumption. This visual check complements
+# the Brant test. Intervals are individual Wald intervals, not a test of differences.
+diagnostic_fit <- function(k) {
+  tmp <- train
+  tmp$above <- as.integer(tmp$msd_risk_level) > k
+  fit <- glm(update(formula(final), above ~ .), family = binomial(), data = tmp)
+  stopifnot(fit$converged)
+  co <- coef(summary(fit))[names(term_labels), ]
+  list(beta = co[,1], margin = qnorm(.975) * co[,2])
+}
+diagnostics <- lapply(1:2, diagnostic_fit)
+plot_assumption <- function() {
+  old <- par(c("mar","las","bty","col.axis","col.lab","col.main","fg","cex.main","cex.axis","mgp")); on.exit(par(old))
+  style(left = 13, top = 5)
+  y <- rev(seq_along(term_labels)) * 1.2
+  limits <- range(unlist(lapply(diagnostics, function(d)
+    c(d$beta - d$margin, d$beta + d$margin))))
+  plot(NA, xlim = limits, ylim = range(y) + c(-.7,.7), yaxt = "n",
+       xlab = "Adjusted log-odds coefficient with 95% CI", ylab = "")
+  title("Proportional odds diagnostic", line = 3)
+  text(par("usr")[1], y, term_labels, pos = 2, xpd = NA, cex = .78)
+  abline(v = 0, lty = 2, col = "gray40")
+  abline(h = y - .6, col = light)
+  for (k in 1:2) {
+    d <- diagnostics[[k]]
+    row <- y + c(.2, -.2)[k]
+    color <- c(blue, pink)[k]
+    segments(d$beta - d$margin, row, d$beta + d$margin, row, col = color, lwd = 2)
+    points(d$beta, row, col = color, pch = 15 + k)
+  }
+  legend(mean(par("usr")[1:2]), grconvertY(1, "npc", "user") + 1.3 * par("cxy")[2], xjust = .5, yjust = .5, xpd = NA, horiz = TRUE, bty = "n", cex = .8,
+         legend = c("Medium or High vs. Low", "High vs. Low or Medium"),
+         col = c(blue, pink), pch = 16:17)
+}
+
+
+plot_assumption()
+```
+
+## Optional export
+
+### Save a high-resolution PNG
+
+```{r}
+#| label: plots-export
+#| eval: false
+# Optional high-resolution export. Substitute any function above.
+png("forest.png", width = 10, height = 9, units = "in", res = 300)
+plot_forest()
+dev.off()
+```
+

@@ -1,0 +1,97 @@
+---
+title: Exploratory high-risk thresholds
+format: html
+engine: knitr
+execute:
+  echo: true
+---
+
+This optional experiment compares classification rules. The main board analysis retains the original predictions.
+
+## Training and evaluation
+
+### Load the training data and final model
+
+```{r}
+#| label: threshold-data
+library(MASS)
+train <- readRDS("msd_train.rds")
+final <- readRDS("models/final_fit.rds")
+stopifnot(nrow(train) == nobs(final), final$convergence == 0,
+          identical(final$lev, c("Low", "Medium", "High")))
+```
+
+### Create five stratified folds
+
+```{r}
+#| label: threshold-folds
+# The predictor list is fixed at the final model's specification.
+# Refit the coefficients and intercepts in each fold, without redoing AIC.
+set.seed(6626)
+fold <- integer(nrow(train))
+for (rows in split(seq_len(nrow(train)), train$msd_risk_level)) {
+  fold[rows] <- sample(rep(1:5, length.out = length(rows)))
+}
+```
+
+### Generate out-of-fold probabilities
+
+```{r}
+#| label: threshold-predictions
+oof <- rep(NA_real_, nrow(train))
+for (k in 1:5) {
+  hold <- fold == k
+  fit <- polr(formula(final), data = train[!hold, ], method = final$method)
+  stopifnot(fit$convergence == 0)
+  oof[hold] <- predict(fit, train[hold, ], type = "probs")[, "High"]
+}
+stopifnot(all(is.finite(oof)))
+```
+
+### Select cutoffs using training records
+
+```{r}
+#| label: threshold-selection
+# Choose the largest cutoff meeting each illustrative sensitivity target.
+# This minimizes false positives among threshold rules meeting that target.
+targets <- c(0.90, 0.95)
+high_scores <- sort(oof[train$msd_risk_level == "High"], decreasing = TRUE)
+cuts <- high_scores[ceiling(targets * length(high_scores))]
+names(cuts) <- c("Target90", "Target95")
+print(data.frame(target = targets, cutoff = cuts,
+                 training_recall = sapply(cuts, function(t) mean(high_scores >= t))),
+      digits = 10)
+```
+
+### Apply the fixed rules to test records
+
+```{r}
+#| label: threshold-rules
+# Evaluate both frozen cutoffs and the original maximum-probability rule.
+test <- readRDS("msd_test.rds")
+stopifnot(!length(intersect(train$id, test$id)))
+prob <- predict(final, test, type = "probs")
+actual <- as.integer(test$msd_risk_level)
+base <- as.integer(predict(final, test, type = "class"))
+stopifnot(all(base == max.col(prob, ties.method = "first")))
+rules <- c(list(Default = base), lapply(cuts, function(t) {
+  ifelse(prob[, "High"] >= t, 3L, max.col(prob[, 1:2], ties.method = "first"))
+}))
+```
+
+### Compare classification errors and sensitivity
+
+```{r}
+#| label: threshold-evaluation
+evaluate <- function(pred) {
+  tab <- table(Actual = factor(actual, 1:3, final$lev),
+               Predicted = factor(pred, 1:3, final$lev))
+  print(tab)
+  c(caught = tab[3,3], missed = sum(tab[3,1:2]), false_flags = sum(tab[1:2,3]),
+    recall_high = tab[3,3] / sum(tab[3,]), precision_high = tab[3,3] / sum(tab[,3]),
+    recall_low = tab[1,1] / sum(tab[1,]), recall_medium = tab[2,2] / sum(tab[2,]),
+    accuracy = mean(pred == actual), MAE = mean(abs(pred - actual)))
+}
+print(sapply(rules, evaluate), digits = 7)
+```
+

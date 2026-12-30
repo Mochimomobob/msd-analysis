@@ -1,0 +1,85 @@
+---
+title: "MSD Risk Classification"
+format: html
+execute:
+  echo: false
+---
+
+```{r}
+#| label: fig-confusion-heatmap
+#| message: false
+#| fig-width: 8.7
+#| fig-height: 6
+#| fig-dpi: 300
+#| fig-alt: "Actual MSD risk by row and predicted MSD risk by column. Blue marks correct predictions, light blue marks one-level errors, and pink marks two-level errors."
+
+library(tidyverse)
+library(MASS)
+
+msd_test <- readRDS("msd_test.rds")
+final_fit <- readRDS("models/final_fit.rds")
+f_pred_class <- predict(final_fit, newdata = msd_test, type = "class")
+
+# Keep all nine cells, even if one has no predictions.
+risk_levels <- c("Low", "Medium", "High")
+confusion_matrix <- table(
+  Actual = factor(msd_test$msd_risk_level, levels = risk_levels),
+  Predicted = factor(f_pred_class, levels = risk_levels)
+) |>
+  as.data.frame() |>
+  mutate(
+    error = abs(as.integer(Actual) - as.integer(Predicted)),
+    result = case_when(
+      error == 0 ~ "Correct",
+      error == 1 ~ "Off by one",
+      error == 2 ~ "Off by two"
+    )
+  )
+
+# Use the same counts for the graph and its caption.
+total <- sum(confusion_matrix$Freq)
+off_by_two <- sum(confusion_matrix$Freq[confusion_matrix$error == 2])
+
+heat_map <- confusion_matrix |>
+  ggplot(aes(x = Predicted, y = Actual, fill = result)) +
+  geom_tile(color = "white", linewidth = 1.5) +
+  geom_text(aes(label = scales::comma(Freq, accuracy = 1), color = result),
+            size = 7.5, fontface = "bold") +
+  scale_x_discrete(position = "top", expand = c(0, 0)) +
+  scale_y_discrete(limits = rev(risk_levels), expand = c(0, 0)) +
+  scale_fill_manual(
+    values = c(
+      "Correct" = "#3057C7",
+      "Off by one" = "#E8EEFC",
+      "Off by two" = "#FCE0EA"
+    )) +
+  scale_color_manual(
+    values = c(
+      "Correct" = "white",
+      "Off by one" = "#14274C",
+      "Off by two" = "#C13668"
+    )) +
+  labs(x = "Predicted risk",
+       y = "Actual risk",
+       title = "Actual vs. predicted risk",
+       caption = paste(scales::comma(off_by_two), "of", scales::comma(total),
+                       "predictions missed by two risk levels.")) +
+  theme_minimal() +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold", size = 22,
+                                  color = "#14274C", margin = margin(b = 14)),
+        axis.title = element_text(face = "bold", size = 16, color = "#455979"),
+        axis.title.x.top = element_text(margin = margin(b = 8)),
+        axis.title.y = element_text(margin = margin(r = 10)),
+        axis.text = element_text(face = "bold", size = 14, color = "#455979"),
+        panel.grid = element_blank(),
+        legend.position = "none",
+        plot.caption = element_text(hjust = 0.5, face = "bold", size = 14,
+                                    color = "#14274C", margin = margin(t = 16)),
+        plot.background = element_rect(fill = "white", color = NA),
+        plot.margin = margin(t = 20, r = 20, b = 20, l = 20, unit = "pt"))
+
+heat_map
+
+# Uncomment to save a high-resolution copy for PowerPoint.
+# ggsave("MSD-heatmap.png", heat_map, width = 8.7, height = 6, dpi = 300)
+```
